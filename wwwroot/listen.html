@@ -68,6 +68,25 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 .hand { display: flex; align-items: flex-end; gap: 4px; }
 .hand i { width: 16px; border: 1px solid var(--sub); border-radius: 8px 8px 3px 3px; }
 .hand i.go { background: var(--red); border-color: var(--red); }
+/* 단어 카드 퀴즈: 뒤집힌 카드 부채 → 한 장 뽑으면 4지선다 → 정답 카드 */
+#cq { position: fixed; inset: 0; z-index: 3; overflow: auto; padding: 14px 12px; background: var(--paper); text-align: center; }
+.cqh { display: flex; justify-content: center; gap: 8px; }
+#cqst { color: var(--sub); font-size: 14px; }
+.fan { position: relative; height: 230px; margin-top: 30px; }
+.back { position: absolute; left: 50%; top: 10px; width: 96px; height: 140px; margin-left: -48px; transform-origin: 50% 160%; border: 5px solid #fff; border-radius: 10px; box-shadow: 0 1px 5px #0006; background: repeating-linear-gradient(120deg, #1638d8 0 8px, #0f2aa8 8px 16px); cursor: pointer; transition: top .15s; }
+.back:hover { top: -6px; }
+.qc { display: flex; flex-direction: column; gap: 8px; max-width: 340px; min-height: 380px; margin: 10px auto; padding: 18px; border: 1px solid var(--grid); border-radius: 16px; box-shadow: 0 4px 14px #0003; text-align: left; }
+.qc.ok, .qc.no { justify-content: center; align-items: center; text-align: center; }
+.qc.ok { border-color: #2a9d5c; background: #2a9d5c1c; }
+.qc.no { border-color: var(--red); background: #d93a3a14; }
+.qc p { margin: 0; }
+.qc .q { margin-bottom: 6px; font-weight: 700; font-size: 19px; line-height: 2; }
+.opt { padding: 8px 16px; border: 1px solid var(--ink); border-radius: 4px; background: none; color: inherit; font: 17px/1.9 'Noto Sans JP', 'IBM Plex Sans KR', sans-serif; text-align: left; }
+.opt.dunno { margin-top: auto; border-style: dashed; text-align: center; font-size: 14px; color: var(--sub); }
+.qc .big { font: 700 30px/1.9 'Noto Sans JP', sans-serif; }
+.qc .ex { font: 16px/2 'Noto Sans JP', sans-serif; }
+.qc small { display: block; color: var(--sub); font-size: 13px; line-height: 1.5; }
+.qc .go { margin-top: 8px; background: #1638d8; border-color: #1638d8; color: #fff; }
 .card .mini { float: right; margin-left: 8px; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .list button { padding: 8px 10px; border: 1px solid var(--grid); background: none; text-align: left; font-size: 14px; }
@@ -79,7 +98,7 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 <div id="app">
 <nav class="tabs"><a href="/">개발</a><a href="/ja">일본어</a><a href="/common">상식</a><a href="/note.html">수업 노트</a><a class="on" href="/listen.html">단어장 듣기</a><a href="/interview.html">면접 준비</a></nav>
 <h1 class="title">단어장 듣기</h1>
-<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 자막이 있는 단원은 지금 읽는 줄이 노랗게 칠해지고 한자의 음훈도 같이 보여요. '이 단원 타자 연습'을 누르면 화면의 자판과 손가락 안내를 보며 일본어 타자를 익혀요(입력기를 일본어로 바꾸지 않아도 돼요). 잘 안 들리는 문장은 재생 바 위의 빨간 손잡이 둘을 끌어 그 구간만 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
+<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 자막이 있는 단원은 지금 읽는 줄이 노랗게 칠해지고 한자의 음훈도 같이 보여요. '이 단원 타자 연습'을 누르면 화면의 자판과 손가락 안내를 보며 일본어 타자를 익혀요(입력기를 일본어로 바꾸지 않아도 돼요). '단어 카드 퀴즈'는 카드를 뽑아 그 단원의 단어를 맞히는 놀이예요. 잘 안 들리는 문장은 재생 바 위의 빨간 손잡이 둘을 끌어 그 구간만 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
 <div class="player">
   <p id="now">단원을 골라 주세요</p>
   <audio id="au" preload="none"></audio>
@@ -104,6 +123,11 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
   </div>
 </div>
 <div id="sub"></div>
+<div id="cq" hidden>
+  <div class="cqh"><button class="mini" id="cqre">처음부터</button><button class="mini" id="cqx">닫기 ✕</button></div>
+  <p id="cqst"></p>
+  <div id="cqb"></div>
+</div>
 <div id="ty" hidden>
   <div class="tyh"><span id="typrog"></span><button class="mini" id="tyx">닫기 ✕</button></div>
   <p id="tyko"></p>
@@ -188,7 +212,7 @@ async function loadSub(n, mine) {
   if (!r || !r.ok) return $('sub').innerHTML = `<p class="lead">이 단원의 자막은 아직 서버에 없어요${r ? ` (${r.status})` : ''}.</p>`;
   const { hanja, words } = await r.json();
   if (mine !== cur) return;
-  $('sub').innerHTML = '<h2>자막 <small>줄을 누르면 거기부터 들려요</small> <button class="mini" id="tystart">⌨ 이 단원 타자 연습</button></h2>' + words.map((w, i) => {
+  $('sub').innerHTML = '<h2>자막 <small>줄을 누르면 거기부터 들려요</small> <button class="mini" id="tystart">⌨ 이 단원 타자 연습</button> <button class="mini" id="cqstart">🃏 단어 카드 퀴즈</button></h2>' + words.map((w, i) => {
     const kanji = [...new Set((w.ja + w.s + (w.note || '')).replace(/\([^)]*\)/g, '').match(/[一-龯]/g))].filter(k => hanja[k]);
     return `<div class="card"><button class="mini" data-i="${i}">이 단어 반복</button>
       <p>${esc(w.ko)}</p><p class="w" lang="ja">${ruby(w.ja)}</p><p class="s" lang="ja">${ruby(w.s)}<small>${esc(w.sk)}</small></p>
@@ -203,6 +227,7 @@ async function loadSub(n, mine) {
     el.onclick = () => { au.currentTime = t - LEAD; au.play().catch(() => {}); };
   }));
   $('tystart').onclick = () => tyStart(words);
+  $('cqstart').onclick = () => cqStart(words);
   $('sub').querySelectorAll('.card button').forEach(b => b.onclick = () => {
     const i = +b.dataset.i;
     setAB(words[i].t[0] - LEAD, words[i + 1] ? words[i + 1].t[0] - LEAD : au.duration);
@@ -282,6 +307,57 @@ document.addEventListener('keydown', e => {
   if (!k) return;
   e.preventDefault();
   tyPress(k);
+});
+// 단어 카드 퀴즈: 이 단원의 단어를 섞어 뒤집어 놓고 한 장씩 뽑아 맞힌다(일본어 → 뜻, 뜻 → 일본어가 섞여 나온다).
+// 맞히면 그 카드는 빠지고, 틀리거나 모르면 다시 섞여 들어가 맞힐 때까지 나온다.
+let cq = null;   // { words, deck: 남은 단어 번호들, miss, cur: 지금 문제, next: 정답 카드를 보는 중 }
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function cqStart(words) {
+  cq = { words, deck: shuffle(words.map((_, i) => i)), miss: 0 };
+  au.pause();
+  $('cq').hidden = false;
+  cqFan();
+}
+const cqStat = () => $('cqst').textContent = `카드를 한 장 뽑으세요 · 남은 문제 ${cq.deck.length} / ${cq.words.length} · 틀린 횟수 ${cq.miss}`;
+function cqFan() {
+  cq.next = false;
+  cqStat();
+  const n = Math.min(cq.deck.length, 7);
+  $('cqb').innerHTML = n
+    ? `<div class="fan">${Array.from({ length: n }, (_, i) => `<button class="back" style="transform: rotate(${(i - (n - 1) / 2) * 10}deg)" aria-label="카드 ${i + 1}"></button>`).join('')}</div>`
+    : `<div class="qc ok"><p class="big">🎉 다 맞혔어요!</p><p>틀린 횟수 ${cq.miss}</p><button class="mini go">처음부터</button></div>`;
+}
+function cqAsk(at) {
+  const w = cq.words[cq.deck[at]], toKo = Math.random() < .5;
+  const opts = shuffle([w, ...shuffle(cq.words.filter(x => x !== w)).slice(0, 3)]);
+  cq.cur = { at, w };
+  $('cqb').innerHTML = `<div class="qc"><p class="q" lang="ja">${toKo ? ruby(w.ja) + ' 의 뜻은?' : `'${esc(w.ko)}' 은(는) 일본어로?`}</p>${
+    opts.map(o => `<button class="opt" lang="ja" data-ok="${o === w ? 1 : ''}">${toKo ? esc(o.ko) : ruby(o.ja)}</button>`).join('')
+  }<button class="opt dunno">모르겠어요 · 답 보기</button></div>`;
+}
+function cqAnswer(ok) {
+  const { at, w } = cq.cur;
+  const [wi] = cq.deck.splice(at, 1);
+  if (!ok) { cq.miss++; cq.deck.splice(Math.floor(Math.random() * (cq.deck.length + 1)), 0, wi); }
+  cq.next = true;
+  cqStat();
+  $('cqb').innerHTML = `<div class="qc ${ok ? 'ok' : 'no'}"><p>${ok ? '⭕ 정답!' : '👀 정답은'}</p><p class="big" lang="ja">${ruby(w.ja)}</p><p>${esc(w.ko)}</p>
+    <p class="ex" lang="ja">${ruby(w.s)}<small>${esc(w.sk)}</small></p><button class="mini go" id="cqnext">다음 카드 (Enter)</button></div>`;
+}
+$('cqb').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.classList.contains('back')) cqAsk([...b.parentNode.children].indexOf(b));
+  else if (b.classList.contains('opt')) cqAnswer(!!b.dataset.ok);
+  else if (b.id === 'cqnext') cqFan();
+  else cqStart(cq.words);
+};
+$('cqre').onclick = () => cqStart(cq.words);
+$('cqx').onclick = () => $('cq').hidden = true;
+document.addEventListener('keydown', e => {
+  if ($('cq').hidden) return;
+  if (e.code === 'Escape') $('cq').hidden = true;
+  if (e.code === 'Enter' && cq.next) { e.preventDefault(); cqFan(); }
 });
 let lit = null;
 function light() {
