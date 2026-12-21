@@ -41,6 +41,11 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 .card rt { font-size: 11px; }
 .card small { display: block; margin-top: 4px; color: var(--sub); font-size: 13px; line-height: 1.6; }
 .card .hj b { font: 500 15px 'Noto Sans JP', sans-serif; color: var(--ink); }
+/* 타자 연습 칸: '타자 연습'을 켰을 때만 보인다. 다 맞으면 초록, 틀린 글자가 들어가면 빨강. */
+.ty { display: none; width: 100%; box-sizing: border-box; margin: 2px 0 6px; padding: 8px 10px; border: 1px solid var(--grid); border-radius: 6px; background: none; color: inherit; font: 18px 'Noto Sans JP', sans-serif; }
+.typing .ty { display: block; }
+.ty.bad { border-color: var(--red); }
+.ty.ok { border-color: #2a9d5c; background: #2a9d5c22; }
 .card .mini { float: right; margin-left: 8px; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .list button { padding: 8px 10px; border: 1px solid var(--grid); background: none; text-align: left; font-size: 14px; }
@@ -52,7 +57,7 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 <div id="app">
 <nav class="tabs"><a href="/">개발</a><a href="/ja">일본어</a><a href="/common">상식</a><a href="/note.html">수업 노트</a><a class="on" href="/listen.html">단어장 듣기</a><a href="/interview.html">면접 준비</a></nav>
 <h1 class="title">단어장 듣기</h1>
-<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 자막이 있는 단원은 지금 읽는 줄이 노랗게 칠해지고 한자의 음훈도 같이 보여요. 잘 안 들리는 문장은 재생 바 위의 빨간 손잡이 둘을 끌어 그 구간만 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
+<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 자막이 있는 단원은 지금 읽는 줄이 노랗게 칠해지고 한자의 음훈도 같이 보여요. '타자 연습'을 켜면 단어와 예문을 일본어 자판으로 따라 쳐 볼 수 있어요. 잘 안 들리는 문장은 재생 바 위의 빨간 손잡이 둘을 끌어 그 구간만 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
 <div class="player">
   <p id="now">단원을 골라 주세요</p>
   <audio id="au" preload="none"></audio>
@@ -74,6 +79,7 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
     <button class="mini" id="ab">구간 반복: 시작점 찍기</button>
     <label><input type="checkbox" id="loop"> 이 단원 반복</label>
     <label><input type="checkbox" id="auto" checked> 끝나면 다음 단원</label>
+    <label><input type="checkbox" id="typing"> 타자 연습</label>
   </div>
 </div>
 <div id="sub"></div>
@@ -155,7 +161,7 @@ async function loadSub(n, mine) {
   $('sub').innerHTML = '<h2>자막 <small>줄을 누르면 거기부터 들려요</small></h2>' + words.map((w, i) => {
     const kanji = [...new Set((w.ja + w.s + (w.note || '')).replace(/\([^)]*\)/g, '').match(/[一-龯]/g))].filter(k => hanja[k]);
     return `<div class="card"><button class="mini" data-i="${i}">이 단어 반복</button>
-      <p>${esc(w.ko)}</p><p class="w" lang="ja">${ruby(w.ja)}</p><p class="s" lang="ja">${ruby(w.s)}<small>${esc(w.sk)}</small></p>
+      <p>${esc(w.ko)}</p><p class="w" lang="ja">${ruby(w.ja)}</p>${tyBox(w.ja)}<p class="s" lang="ja">${ruby(w.s)}<small>${esc(w.sk)}</small></p>${tyBox(w.s)}
       ${w.note ? `<small lang="ja">${ruby(w.note)}</small>` : ''}
       <small class="hj">${kanji.map(k => `<b>${k}</b> ${esc(hanja[k])}`).join(' · ')}</small></div>`;
   }).join('');
@@ -173,6 +179,47 @@ async function loadSub(n, mine) {
     au.play().catch(() => {});
   });
 }
+// 타자 연습: 단어와 예문을 일본어 자판으로 따라 친다. 한자로 바꿔 쳐도, 히라가나로만 쳐도, 섞어 쳐도 맞다(私は = わたしは).
+// 문장 부호와 띄어쓰기는 안 쳐도 되고, 가타카나는 히라가나로 쳐도 된다. ponytail: 속도·정확도 기록은 없다. 필요해지면 /api/answers 에 남긴다.
+const norm = s => s.normalize('NFKC').replace(/[\s、。「」『』?!,.・]/g, '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const tyBox = s => `<input class="ty" lang="ja" autocomplete="off" autocapitalize="off" placeholder="따라 쳐 보기" data-s="${esc(s).replace(/"/g, '&quot;')}">`;
+// 적힌 글 '私(わたし)は' 를 조각으로 나눈다: [[私, わたし], [は]]. 조각마다 어느 쪽으로 쳐도 된다.
+function segs(s) {
+  const out = [];
+  for (const m of s.matchAll(/([0-9一-龯々]+)\(([^)]+)\)|([^0-9一-龯々(]+|.)/g)) {
+    const alts = (m[3] === undefined ? [m[1], m[2]] : [m[3]]).map(norm).filter(Boolean);
+    if (alts.length) out.push(alts);
+  }
+  return out;
+}
+// 친 글 v 가 다 맞으면 'ok', 맞게 치는 중이면 'part', 틀린 글자가 있으면 'bad'
+function judge(v, sg, i = 0) {
+  if (i === sg.length) return v ? 'bad' : 'ok';
+  let best = 'bad';
+  for (const alt of sg[i]) {
+    const r = v.startsWith(alt) ? judge(v.slice(alt.length), sg, i + 1) : alt.startsWith(v) ? 'part' : 'bad';
+    if (r === 'ok') return r;
+    if (r === 'part') best = r;
+  }
+  return best;
+}
+function typed(e) {
+  const el = e.target;
+  if (!el.classList.contains('ty') || e.isComposing) return;   // 한자로 바꾸는 중에는 기다린다
+  const r = judge(norm(el.value), segs(el.dataset.s));
+  el.classList.toggle('ok', r === 'ok');
+  el.classList.toggle('bad', r === 'bad');
+  if (r !== 'ok') return;
+  const all = [...$('sub').querySelectorAll('.ty')];
+  all[all.indexOf(el) + 1]?.focus();
+}
+$('sub').addEventListener('input', typed);
+$('sub').addEventListener('compositionend', typed);
+try { $('typing').checked = localStorage.getItem('listenTyping') === '1'; } catch {}
+($('typing').onchange = () => {
+  $('sub').classList.toggle('typing', $('typing').checked);
+  try { localStorage.setItem('listenTyping', $('typing').checked ? 1 : 0); } catch {}
+})();
 let lit = null;
 function light() {
   const el = lines.findLast(l => l.t <= au.currentTime)?.el ?? null;
