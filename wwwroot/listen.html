@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>단어장 듣기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Sans+JP:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+/* 단어장 듣기: 위에 붙어 있는 재생기 + 책의 단원 번호 순서대로 늘어선 목록 */
+.player { position: sticky; top: 0; z-index: 1; margin: 18px -8px 0; padding: 10px 8px; background: var(--paper); border-bottom: 2px solid var(--ink); }
+.player audio { width: 100%; }
+#now { margin: 0 0 6px; font-weight: 700; }
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; font-size: 14px; }
+.ctl select { font: inherit; }
+h2 { margin: 30px 0 8px; font-size: 17px; }
+h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13px; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.list button { padding: 8px 10px; border: 1px solid var(--grid); background: none; text-align: left; font-size: 14px; }
+.list button:hover { background: var(--hl-soft); }
+.list button.on { border-color: var(--ink); background: var(--hl); color: #1b2333; }
+.list i { margin-right: 6px; font: 12px var(--mono); color: var(--sub); }
+.list .on i { color: inherit; }
+</style>
+<div id="app">
+<nav class="tabs"><a href="/">개발</a><a href="/ja">일본어</a><a href="/common">상식</a><a href="/note.html">수업 노트</a><a class="on" href="/listen.html">단어장 듣기</a><a href="/interview.html">면접 준비</a></nav>
+<h1 class="title">단어장 듣기</h1>
+<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
+<div class="player">
+  <p id="now">단원을 골라 주세요</p>
+  <audio id="au" controls preload="none"></audio>
+  <div class="ctl">
+    <button class="mini" id="prev">◀ 이전</button>
+    <button class="mini" id="next">다음 ▶</button>
+    <label>속도 <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></label>
+    <label><input type="checkbox" id="loop"> 이 단원 반복</label>
+    <label><input type="checkbox" id="auto" checked> 끝나면 다음 단원</label>
+  </div>
+</div>
+<h2>단어 <small>단원 1~100 · 단어와 예문</small></h2>
+<div class="list" id="words"></div>
+<h2>회화 <small>트랙 101~140 · 짧은 대화</small></h2>
+<div class="list" id="talks"></div>
+</div>
+<script>
+// 단원 이름(트랙 1~100). 음원 첫머리를 듣고 적은 것이라 책의 표기와 조금 다를 수 있다. 101~140 은 회화 1~40.
+const UNITS = [
+  '인물', '개인 정보', '신체', '가족', '직업', '취미', '성격', '관계', '연애·이별', '소통',
+  '주거 형태 및 환경', '집의 구조 및 내부', '생활용품', '가사 및 에너지', '가전·가구', '초중고', '대학교', '데스크용품', '취직·퇴직', '회사 생활',
+  '건강·질병', '의료', '장소', '미용실', '패션(상의)', '패션(하의·신발)', '화장', '쇼핑', '마트·편의점', '약국·드러그스토어',
+  '식사', '요리', '채소·과일', '주방용품', '식당', '주문', '카페', '이자카야', '국내 여행', '해외여행',
+  '스포츠', '공연·전시', '은행·금융', '경제', 'TV·인터넷', 'SNS·유튜브', '스마트폰', '농수산업·공업', '운전·자가용', '버스·지하철·택시',
+  '비행기·배', '내비게이션', '국가·선거·사회', '재해·사고', '범죄', '색과 패턴', '동물', '자연·식물', '날씨·계절', '날짜·달력',
+  '생활', '이동', '운반·이송', '의사소통', '감정 표현', '약속·만남', '학습', '일', '요리·조리', '연애·사랑',
+  '다툼·갈등', '주고받기', '착용·미용', '날씨·자연 현상', '금융·소비', '교통', '여행', '운동·연주', '범죄와 처벌', '컴퓨터',
+  '필수 반의어 1', '필수 반의어 2', '감정(긍정)', '감정(부정)', '성격(긍정)', '성격(부정)', '행동(긍정)', '행동(부정)', '외모(긍정)', '외모(부정)',
+  '평가(긍정)', '평가(부정)', '상태(긍정)', '상태(부정)', '날씨·온도', '몸의 상태·감각', '맛·향', '비교·판단', '관계(형용사)', '색·모양',
+];
+const N = 140;
+const $ = id => document.getElementById(id);
+const au = $('au'), now = $('now');
+const name = n => n <= UNITS.length ? UNITS[n - 1] : '회화 ' + (n - 100);
+const buttons = [];
+let cur = 0;
+
+for (let n = 1; n <= N; n++) {
+  const b = document.createElement('button');
+  const i = document.createElement('i');
+  i.textContent = n;
+  b.append(i, name(n));
+  b.onclick = () => play(n);
+  (n <= 100 ? $('words') : $('talks')).append(b);
+  buttons[n] = b;
+}
+
+// 음원은 비밀번호 뒤(/api/audio)에 있다. <audio src> 로 바로 걸면 아이폰이 로그인 정보를 보내지 않아서,
+// fetch 로 받아(브라우저 로그인 창이 뜬다) 통째로 넣는다. 한 단원이 1MB 안쪽이라 금방 받는다.
+async function play(n) {
+  if (n < 1 || n > N) return;
+  const mine = cur = n;
+  au.pause();
+  buttons.forEach(b => b.classList.toggle('on', b === buttons[n]));
+  now.textContent = `${n}. ${name(n)} — 불러오는 중…`;
+  try { localStorage.setItem('listenLast', n); } catch {}
+  let r;
+  try { r = await fetch(`/api/audio/Track${String(n).padStart(3, '0')}.mp3`); }
+  catch { return now.textContent = '인터넷 연결을 확인해 주세요.'; }
+  if (mine !== cur) return;   // 받는 사이에 다른 단원을 눌렀다
+  if (!r.ok) return now.textContent = r.status === 401 ? '비밀번호가 맞지 않거나 로그인 창을 닫았어요. 다시 눌러 주세요.'
+    : r.status === 404 ? `${n}번 음원이 아직 서버에 없어요.` : `불러오지 못했어요 (${r.status}).`;
+  const blob = await r.blob();
+  if (mine !== cur) return;
+  URL.revokeObjectURL(au.src);
+  au.src = URL.createObjectURL(blob);
+  au.playbackRate = +$('rate').value;
+  now.textContent = `${n}. ${name(n)}`;
+  au.play().catch(() => {});   // 자동 재생이 막힌 경우: 재생 단추를 누르면 된다
+}
+
+$('prev').onclick = () => play(cur - 1);
+$('next').onclick = () => play(cur + 1);
+$('rate').onchange = e => au.playbackRate = +e.target.value;
+$('loop').onchange = e => au.loop = e.target.checked;
+au.onended = () => { if ($('auto').checked) play(cur + 1); };
+
+// 지난번에 듣던 단원을 표시해 둔다(바로 틀지는 않는다).
+let last = 0;
+try { last = +localStorage.getItem('listenLast'); } catch {}
+if (last >= 1 && last <= N) {
+  cur = last;
+  buttons[last].classList.add('on');
+  now.textContent = `지난번: ${last}. ${name(last)} — 눌러서 이어 듣기`;
+  buttons[last].scrollIntoView({ block: 'center' });
+}
+</script>

@@ -5,6 +5,7 @@
 - 개발 기초(`/`): 22개 종류, 204문제. 업무 자동화(Playwright, 크롤링·API 연동, n8n·Airflow, 설계·운영, Python 기초 — `q/auto*.js`), MSSQL, C#, Blazor, JavaScript, TypeScript, Node.js, React, Next.js, Tailwind CSS, Rust, IT 면접 기초, 네트워크 기초, 서버 운영(nginx — `q/ops.js`), 설계와 아키텍처, 테스트, 보안, 성능과 동시성
 - 일본어 학습지(`/ja`): Lv1(글자)~Lv6(N1) 60문제 + 필수 동사·형용사·명사·부사·숙어·회화(요즘 표현)·숫자·시간·달력 257문제. 글자·문법·어휘·빈칸·듣기(브라우저 음성)·읽기 (`wwwroot/q/jp*.js`, 화면은 `wwwroot/ja.js`)
 - 일본어 수업 노트(`/note.html`): 수업 때 공책에 적은 문법·문장을 옮긴 정적 페이지(`wwwroot/note.html`). 일본어를 누르면 읽어 준다
+- 단어장 듣기(`/listen.html`): 일본어 단어장 교재의 듣기 파일 140개(단원 1~100, 회화 101~140)를 단원 번호로 골라 듣는다. 교재 음원이라 git 에 넣지 않고 서버의 `QUIZ_DATA/audio` 에 두며, 비밀번호 뒤(`/api/audio`)에서만 들린다. 올릴 때는 `./upload-audio.sh <mp3 폴더>`
 - 자동화 개발자 면접 준비(`/interview.html`): 공고 읽기, 과제 연습, 예상 질문과 답의 뼈대, 2주 계획을 담은 정적 페이지
 - 상식 학습지(`/common`): 일반·IT·시사경제 상식 30문제 (`wwwroot/q/gk-*.js`, id 가 `GK` 로 시작). 기록·성장 기록은 일본어와 같은 방식이고 따로 집계한다(`/api/stats?p=GK`)
   - 로그인하면 푼 문제가 서버 DB(SQLite, `QUIZ_DATA/learn.db`)에 쌓이고, "성장 기록"에서 주별·레벨별·유형별 정답률과 자주 틀린 문제를 본다
@@ -69,6 +70,8 @@ SQL은 실행할 때마다 `QuizScratch` 라는 연습용 DB를 새로 만들어
 | `wwwroot/q/*.js` | 나머지 종류의 문제 (`jp*.js` 는 `/ja` 일본어 학습지, `gk-*.js` 는 `/common` 상식 학습지, `jp-yomi.js` 는 한자 읽기(후리가나) — 새 한자를 넣으면 `check.mjs` 가 빠진 읽기를 알려 준다) |
 | `wwwroot/app.js` | 화면 동작, "직접 실행" 설정 |
 | `wwwroot/style.css` | 디자인 |
+| `Learn.cs` | 학습 기록 API(`/api`)와 교재 듣기 파일(`/api/audio`) |
+| `upload-audio.sh` | 교재 듣기 파일을 서버에 올리기 |
 | `check.mjs` | 점검: 문제 데이터 확인 + 실행 예시를 서버에서 전부 돌려 보기 (`node check.mjs`) |
 
 ## 문제 추가하기

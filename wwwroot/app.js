@@ -198,7 +198,7 @@ function home() {
     tabs.append(a);
   });
   // 정적 페이지: 일본어 수업 노트, 자동화 개발자 면접 준비
-  for (const [label, href] of [['수업 노트', '/note.html'], ['면접 준비', '/interview.html']]) {
+  for (const [label, href] of [['수업 노트', '/note.html'], ['단어장 듣기', '/listen.html'], ['면접 준비', '/interview.html']]) {
     const a = el('a', label);
     a.href = href;
     tabs.append(a);

@@ -97,7 +97,25 @@ static class Learn
             Exec(cs, "DELETE FROM words WHERE id = $id", ("$id", id));
             return Results.Ok();
         });
+
+        // 교재 듣기 파일(QUIZ_DATA/audio/Track001.mp3 …). 출판사 음원이라 공개 저장소(git)와 공개 화면에 두지 않는다.
+        // 비밀번호 뒤(/api)에서만 올리고(upload-audio.sh) 듣는다(listen.html).
+        var audio = Directory.CreateDirectory(Path.Combine(dir, "audio")).FullName;
+        app.MapGet("/api/audio/{name}", (string name) =>
+            IsTrack(name) && File.Exists(Path.Combine(audio, name))
+                ? Results.File(Path.Combine(audio, name), "audio/mpeg", enableRangeProcessing: true) : Results.NotFound());
+        app.MapPut("/api/audio/{name}", async (string name, HttpRequest req) =>
+        {
+            if (!IsTrack(name)) return Results.BadRequest();
+            // 임시 파일에 다 받은 뒤 바꿔 넣는다. 올리다 끊겨도 반쪽 파일이 재생되지 않는다. 크기는 Kestrel 기본 한도(30MB)가 막는다.
+            var tmp = Path.Combine(audio, name + ".part");
+            await using (var f = File.Create(tmp)) await req.Body.CopyToAsync(f);
+            File.Move(tmp, Path.Combine(audio, name), overwrite: true);
+            return Results.Ok();
+        });
     }
+
+    static bool IsTrack(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^Track\d{3}\.mp3\z");
 
     static bool Bad(params string[] s) => s.Any(x => x is null || x.Length > 300);
 
