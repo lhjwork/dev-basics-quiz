@@ -10,7 +10,21 @@
 <style>
 /* 단어장 듣기: 위에 붙어 있는 재생기 + 책의 단원 번호 순서대로 늘어선 목록 */
 .player { position: sticky; top: 0; z-index: 1; margin: 18px -8px 0; padding: 10px 8px; background: var(--paper); border-bottom: 2px solid var(--ink); }
-.player audio { width: 100%; }
+/* 재생 바: 아래 줄은 재생 위치, 위 줄의 빨간 손잡이 둘은 반복 구간의 시작·끝. 세 줄 모두 같은 폭의 range 라 위치가 맞는다. */
+.bar { display: flex; align-items: center; gap: 10px; }
+#pp { min-width: 44px; padding: 8px 0; font-size: 16px; }
+#time { font: 13px var(--mono); color: var(--sub); white-space: nowrap; }
+.rails { position: relative; flex: 1; height: 52px; }
+.rails input { position: absolute; left: 0; width: 100%; margin: 0; }
+#seek { top: 28px; height: 20px; accent-color: var(--ink); }
+#reg { position: absolute; top: 24px; height: 28px; background: var(--hl); border-radius: 4px; }
+.ab { top: 0; height: 26px; -webkit-appearance: none; appearance: none; background: none; pointer-events: none; }
+.ab::-webkit-slider-runnable-track { background: none; }
+.ab::-moz-range-track { background: none; }
+.ab::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 22px; height: 26px; border: 0; border-radius: 6px 6px 50% 50%; background: var(--red); cursor: ew-resize; }
+.ab::-moz-range-thumb { pointer-events: auto; width: 22px; height: 26px; border: 0; border-radius: 6px 6px 50% 50%; background: var(--red); cursor: ew-resize; }
+.ab:disabled::-webkit-slider-thumb { background: var(--grid); }
+.ab:disabled::-moz-range-thumb { background: var(--grid); }
 #now { margin: 0 0 6px; font-weight: 700; }
 .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; font-size: 14px; }
 .ctl select { font: inherit; }
@@ -27,10 +41,20 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 <div id="app">
 <nav class="tabs"><a href="/">개발</a><a href="/ja">일본어</a><a href="/common">상식</a><a href="/note.html">수업 노트</a><a class="on" href="/listen.html">단어장 듣기</a><a href="/interview.html">면접 준비</a></nav>
 <h1 class="title">단어장 듣기</h1>
-<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 잘 안 들리는 문장은 '구간 반복'으로 앞뒤를 찍어 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
+<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 잘 안 들리는 문장은 재생 바 위의 빨간 손잡이 둘을 끌어 그 구간만 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
 <div class="player">
   <p id="now">단원을 골라 주세요</p>
-  <audio id="au" controls preload="none"></audio>
+  <audio id="au" preload="none"></audio>
+  <div class="bar">
+    <button class="mini" id="pp" aria-label="재생">▶</button>
+    <div class="rails">
+      <div id="reg" hidden></div>
+      <input type="range" class="ab" id="ra" min="0" max="0" step="0.1" value="0" disabled aria-label="반복 구간 시작점">
+      <input type="range" class="ab" id="rb" min="0" max="0" step="0.1" value="0" disabled aria-label="반복 구간 끝점">
+      <input type="range" id="seek" min="0" max="0" step="0.1" value="0" aria-label="재생 위치">
+    </div>
+    <span id="time">0:00 / 0:00</span>
+  </div>
   <div class="ctl">
     <button class="mini" id="prev">◀ 이전</button>
     <button class="mini" id="next">다음 ▶</button>
@@ -107,7 +131,7 @@ $('next').onclick = () => play(cur + 1);
 $('rate').onchange = e => au.playbackRate = +e.target.value;
 $('loop').onchange = e => au.loop = e.target.checked;
 
-// 구간 반복: 잘 안 들리는 문장의 앞에서 한 번(시작점), 뒤에서 한 번(끝점) 누르면 그 사이만 되풀이한다. 한 번 더 누르면 푼다.
+// 구간 반복(단추): 들으면서 잘 안 들리는 문장의 앞에서 한 번(시작점), 뒤에서 한 번(끝점) 누르면 그 사이만 되풀이한다. 한 번 더 누르면 푼다.
 // ponytail: 끝점은 timeupdate(1초에 4번쯤)로 확인해서 0.2초쯤 넘겨 들릴 수 있다. 더 칼같이 끊어야 하면 requestAnimationFrame 으로 바꾼다.
 let A = null, B = null;
 const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -115,14 +139,44 @@ function setAB(a, b) {
   A = a; B = b;
   $('ab').textContent = A === null ? '구간 반복: 시작점 찍기' : B === null ? `끝점 찍기 (시작 ${mmss(A)})` : `구간 ${mmss(A)}~${mmss(B)} 반복 중 · 해제`;
   $('ab').classList.toggle('on', B !== null);
+  // 재생 바에 그대로 보인다: 손잡이 둘의 위치와, 반복 중인 구간의 노란 칠
+  const d = au.duration || 0;
+  $('ra').value = A ?? 0;
+  $('rb').value = B ?? d;
+  $('reg').hidden = B === null;
+  if (B !== null) { $('reg').style.left = A / d * 100 + '%'; $('reg').style.width = (B - A) / d * 100 + '%'; }
 }
+// 재생 바의 손잡이를 끌어서 구간을 정한다. 둘 다 양 끝으로 돌려놓으면 반복이 풀린다. 손을 떼면 시작점부터 들려준다.
+const GAP = 0.5;   // 시작점과 끝점 사이 최소 간격(초)
+$('ra').oninput = () => { const b = B ?? au.duration; setAB(Math.min(+$('ra').value, b - GAP), b); };
+$('rb').oninput = () => { const a = A ?? 0; setAB(a, Math.max(+$('rb').value, a + GAP)); };
+$('ra').onchange = $('rb').onchange = () => {
+  if (A <= 0 && B >= au.duration - 0.1) return setAB(null, null);
+  au.currentTime = A;
+  au.play().catch(() => {});
+};
+
+// 재생 바(우리가 그린 것): 재생·멈춤, 위치 옮기기, 시간 표시
+$('pp').onclick = () => au.src ? (au.paused ? au.play() : au.pause()) : play(cur || 1);
+au.onplay = au.onpause = () => $('pp').textContent = au.paused ? '▶' : '⏸';
+$('seek').oninput = () => au.currentTime = +$('seek').value;
+au.ondurationchange = () => {
+  const d = au.duration || 0;
+  for (const id of ['seek', 'ra', 'rb']) $(id).max = d;
+  $('ra').disabled = $('rb').disabled = !d;
+  setAB(A, B);
+};
 $('ab').onclick = () => {
   if (!au.duration) return;                       // 아직 단원을 안 골랐다
   if (A === null) setAB(au.currentTime, null);
   else if (B === null && au.currentTime > A + 0.3) { setAB(A, au.currentTime); au.currentTime = A; au.play().catch(() => {}); }
   else setAB(null, null);                         // 해제(또는 끝점이 시작점보다 앞이면 다시 찍기)
 };
-au.ontimeupdate = () => { if (B !== null && (au.currentTime >= B || au.currentTime < A - 0.5)) au.currentTime = A; };
+au.ontimeupdate = () => {
+  if (B !== null && (au.currentTime >= B || au.currentTime < A - 0.5)) au.currentTime = A;
+  $('seek').value = au.currentTime;
+  $('time').textContent = mmss(au.currentTime) + ' / ' + mmss(au.duration || 0);
+};
 $('back').onclick = () => au.currentTime = Math.max(0, au.currentTime - 5);
 
 au.onended = () => { if ($('auto').checked) play(cur + 1); };
