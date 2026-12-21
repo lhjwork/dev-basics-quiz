@@ -98,7 +98,9 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 <div id="app">
 <nav class="tabs"><a href="/">개발</a><a href="/ja">일본어</a><a href="/common">상식</a><a href="/note.html">수업 노트</a><a class="on" href="/listen.html">단어장 듣기</a><a href="/interview.html">면접 준비</a></nav>
 <h1 class="title">단어장 듣기</h1>
-<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 자막이 있는 단원은 지금 읽는 줄이 노랗게 칠해지고 한자의 음훈도 같이 보여요. '이 단원 타자 연습'을 누르면 화면의 자판과 손가락 안내를 보며 일본어 타자를 익혀요(입력기를 일본어로 바꾸지 않아도 돼요). '단어 카드 퀴즈'는 카드를 뽑아 그 단원의 단어를 맞히는 놀이예요. 잘 안 들리는 문장은 재생 바 위의 빨간 손잡이 둘을 끌어 그 구간만 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
+<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 자막이 있는 단원은 지금 읽는 줄이 노랗게 칠해지고 한자의 음훈도 같이 보여요. '이 단원 타자 연습'을 누르면 화면의 자판과 손가락 안내를 보며 일본어 타자를 익혀요(입력기를 일본어로 바꾸지 않아도 돼요). '단어 카드 퀴즈'는 카드를 뽑아 그 단원의 단어를 맞히는 놀이예요. 교재가 없어도 '필수 단어'의 주제를 누르면 기초 단어 120개로 단어장·타자 연습·카드 퀴즈를 바로 할 수 있어요. 잘 안 들리는 문장은 재생 바 위의 빨간 손잡이 둘을 끌어 그 구간만 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
+<h2>필수 단어 <small>JLPT N5 수준 기초 단어 120개 · 듣기 파일 없이 바로 · 줄을 누르면 읽어 줘요</small></h2>
+<div class="list" id="basic"></div>
 <div class="player">
   <p id="now">단원을 골라 주세요</p>
   <audio id="au" preload="none"></audio>
@@ -142,6 +144,7 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 <h2>회화 <small>트랙 101~140 · 짧은 대화</small></h2>
 <div class="list" id="talks"></div>
 </div>
+<script src="words-n5.js"></script>
 <script>
 // 단원 이름(트랙 1~100). 음원 첫머리를 듣고 적은 것이라 책의 표기와 조금 다를 수 있다. 101~140 은 회화 1~40.
 const UNITS = [
@@ -180,7 +183,7 @@ async function play(n) {
   const mine = cur = n;
   au.pause();
   setAB(null, null);
-  buttons.forEach(b => b.classList.toggle('on', b === buttons[n]));
+  [...buttons, ...$('basic').children].forEach(b => b && b.classList.toggle('on', b === buttons[n]));
   now.textContent = `${n}. ${name(n)} — 불러오는 중…`;
   try { localStorage.setItem('listenLast', n); } catch {}
   let r;
@@ -212,16 +215,28 @@ async function loadSub(n, mine) {
   if (!r || !r.ok) return $('sub').innerHTML = `<p class="lead">이 단원의 자막은 아직 서버에 없어요${r ? ` (${r.status})` : ''}.</p>`;
   const { hanja, words } = await r.json();
   if (mine !== cur) return;
-  $('sub').innerHTML = '<h2>자막 <small>줄을 누르면 거기부터 들려요</small> <button class="mini" id="tystart">⌨ 이 단원 타자 연습</button> <button class="mini" id="cqstart">🃏 단어 카드 퀴즈</button></h2>' + words.map((w, i) => {
+  show(hanja, words, '자막 <small>줄을 누르면 거기부터 들려요</small>');
+}
+// 단어 카드 목록을 그린다. 교재 자막(w.t 있음)은 줄을 누르면 음원의 그 자리로 가고, 필수 단어(w.t 없음)는 브라우저가 읽어 준다.
+function show(hanja, words, title) {
+  lines = [];
+  const timed = !!words[0].t;
+  $('sub').innerHTML = `<h2>${title} <button class="mini" id="tystart">⌨ 이 단원 타자 연습</button> <button class="mini" id="cqstart">🃏 단어 카드 퀴즈</button></h2>` + words.map((w, i) => {
     const kanji = [...new Set((w.ja + w.s + (w.note || '')).replace(/\([^)]*\)/g, '').match(/[一-龯]/g))].filter(k => hanja[k]);
-    return `<div class="card"><button class="mini" data-i="${i}">이 단어 반복</button>
+    return `<div class="card">${timed ? `<button class="mini" data-i="${i}">이 단어 반복</button>` : ''}
       <p>${esc(w.ko)}</p><p class="w" lang="ja">${ruby(w.ja)}</p><p class="s" lang="ja">${ruby(w.s)}<small>${esc(w.sk)}</small></p>
       ${w.note ? `<small lang="ja">${ruby(w.note)}</small>` : ''}
       <small class="hj">${kanji.map(k => `<b>${k}</b> ${esc(hanja[k])}`).join(' · ')}</small></div>`;
   }).join('');
   const LEAD = 0.2;   // 소리보다 조금 먼저 칠한다
   const ps = $('sub').querySelectorAll('.card p');
-  words.forEach((w, i) => w.t.forEach((t, j) => {
+  // ponytail: 읽기는 기기의 일본어 목소리(speechSynthesis)에 맡긴다. 목소리가 없는 기기에서는 소리가 안 난다. 필요하면 녹음 파일로 바꾼다.
+  if (!timed) words.forEach((w, i) => [w.ja, w.s].forEach((text, j) => ps[i * 3 + j + 1].onclick = () => {
+    const u = new SpeechSynthesisUtterance(text.replace(/\([^)]*\)/g, ''));
+    u.lang = 'ja-JP'; u.rate = 0.85;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }));
+  if (timed) words.forEach((w, i) => w.t.forEach((t, j) => {
     const el = ps[i * 3 + j];
     lines.push({ t: t - LEAD, el });
     el.onclick = () => { au.currentTime = t - LEAD; au.play().catch(() => {}); };
@@ -235,6 +250,19 @@ async function loadSub(n, mine) {
     au.play().catch(() => {});
   });
 }
+BASIC.sets.forEach((set, n) => {
+  const b = document.createElement('button');
+  const i = document.createElement('i');
+  i.textContent = n + 1;
+  b.append(i, set.name);
+  b.onclick = () => {
+    cur = 0; au.pause();   // 받고 있던 교재 자막이 뒤늦게 덮어쓰지 않게
+    [...buttons, ...$('basic').children].forEach(x => x && x.classList.toggle('on', x === b));
+    show(BASIC.hanja, set.words.map(([ja, ko, s, sk]) => ({ ja, ko, s, sk })), `필수 단어 ${n + 1}. ${set.name} <small>일본어 줄을 누르면 읽어 줘요</small>`);
+    $('sub').scrollIntoView({ behavior: 'smooth' });
+  };
+  $('basic').append(b);
+});
 // 타자 연습: 일본어 자판(로마자 입력)을 익힌다. 컴퓨터의 입력기(한/영/일)를 바꿀 필요가 없도록 입력 칸을 쓰지 않고,
 // 눌린 글쇠의 자리(e.code)를 직접 읽어 가나로 바꾼다. 화면의 자판을 눌러도 된다(휴대폰).
 // ponytail: 가나마다 로마자 하나만 맞다고 본다(し = shi, si 는 오타로 센다). 여러 표기를 받아야 하면 ROMA 값을 배열로 바꾼다.
