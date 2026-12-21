@@ -14,6 +14,7 @@
 #now { margin: 0 0 6px; font-weight: 700; }
 .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; font-size: 14px; }
 .ctl select { font: inherit; }
+.ctl .on { background: var(--hl); color: #1b2333; }
 h2 { margin: 30px 0 8px; font-size: 17px; }
 h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13px; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
@@ -26,7 +27,7 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
 <div id="app">
 <nav class="tabs"><a href="/">개발</a><a href="/ja">일본어</a><a href="/common">상식</a><a href="/note.html">수업 노트</a><a class="on" href="/listen.html">단어장 듣기</a><a href="/interview.html">면접 준비</a></nav>
 <h1 class="title">단어장 듣기</h1>
-<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
+<p class="lead">일본어 단어장 교재의 듣기 파일이에요. 책에서 보고 있는 단원 번호를 누르면 바로 들려요. 잘 안 들리는 문장은 '구간 반복'으로 앞뒤를 찍어 되풀이해 들어요. 교재 음원이라 처음 누를 때 비밀번호를 묻습니다.</p>
 <div class="player">
   <p id="now">단원을 골라 주세요</p>
   <audio id="au" controls preload="none"></audio>
@@ -34,6 +35,8 @@ h2 small { margin-left: 6px; font-weight: 400; color: var(--sub); font-size: 13p
     <button class="mini" id="prev">◀ 이전</button>
     <button class="mini" id="next">다음 ▶</button>
     <label>속도 <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></label>
+    <button class="mini" id="back">↺ 5초</button>
+    <button class="mini" id="ab">구간 반복: 시작점 찍기</button>
     <label><input type="checkbox" id="loop"> 이 단원 반복</label>
     <label><input type="checkbox" id="auto" checked> 끝나면 다음 단원</label>
   </div>
@@ -80,6 +83,7 @@ async function play(n) {
   if (n < 1 || n > N) return;
   const mine = cur = n;
   au.pause();
+  setAB(null, null);
   buttons.forEach(b => b.classList.toggle('on', b === buttons[n]));
   now.textContent = `${n}. ${name(n)} — 불러오는 중…`;
   try { localStorage.setItem('listenLast', n); } catch {}
@@ -102,6 +106,25 @@ $('prev').onclick = () => play(cur - 1);
 $('next').onclick = () => play(cur + 1);
 $('rate').onchange = e => au.playbackRate = +e.target.value;
 $('loop').onchange = e => au.loop = e.target.checked;
+
+// 구간 반복: 잘 안 들리는 문장의 앞에서 한 번(시작점), 뒤에서 한 번(끝점) 누르면 그 사이만 되풀이한다. 한 번 더 누르면 푼다.
+// ponytail: 끝점은 timeupdate(1초에 4번쯤)로 확인해서 0.2초쯤 넘겨 들릴 수 있다. 더 칼같이 끊어야 하면 requestAnimationFrame 으로 바꾼다.
+let A = null, B = null;
+const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+function setAB(a, b) {
+  A = a; B = b;
+  $('ab').textContent = A === null ? '구간 반복: 시작점 찍기' : B === null ? `끝점 찍기 (시작 ${mmss(A)})` : `구간 ${mmss(A)}~${mmss(B)} 반복 중 · 해제`;
+  $('ab').classList.toggle('on', B !== null);
+}
+$('ab').onclick = () => {
+  if (!au.duration) return;                       // 아직 단원을 안 골랐다
+  if (A === null) setAB(au.currentTime, null);
+  else if (B === null && au.currentTime > A + 0.3) { setAB(A, au.currentTime); au.currentTime = A; au.play().catch(() => {}); }
+  else setAB(null, null);                         // 해제(또는 끝점이 시작점보다 앞이면 다시 찍기)
+};
+au.ontimeupdate = () => { if (B !== null && (au.currentTime >= B || au.currentTime < A - 0.5)) au.currentTime = A; };
+$('back').onclick = () => au.currentTime = Math.max(0, au.currentTime - 5);
+
 au.onended = () => { if ($('auto').checked) play(cur + 1); };
 
 // 지난번에 듣던 단원을 표시해 둔다(바로 틀지는 않는다).
