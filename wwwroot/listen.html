@@ -148,7 +148,8 @@ async function loadSub(n, mine) {
   lines = [];
   $('sub').textContent = '';
   const r = await fetch(`/api/audio/Track${String(n).padStart(3, '0')}.json`).catch(() => null);
-  if (!r || !r.ok || mine !== cur) return;
+  if (mine !== cur) return;
+  if (!r || !r.ok) return $('sub').innerHTML = `<p class="lead">이 단원의 자막은 아직 서버에 없어요${r ? ` (${r.status})` : ''}.</p>`;
   const { hanja, words } = await r.json();
   if (mine !== cur) return;
   $('sub').innerHTML = '<h2>자막 <small>줄을 누르면 거기부터 들려요</small></h2>' + words.map((w, i) => {
